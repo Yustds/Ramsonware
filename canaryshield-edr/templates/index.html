@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CanaryShield EDR · Dashboard SOC</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4 8 14v16c0 15 10 26 24 30 14-4 24-15 24-30V14z' fill='%2300ff9c'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body data-poll-ms="{{ poll_ms }}" data-threshold="{{ threshold }}">
+
+  <!-- ===================== CABECERA ===================== -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M32 4 8 14v16c0 15 10 26 24 30 14-4 24-15 24-30V14z" class="shield"/>
+        <path d="M24 34c0-6 4-11 10-11 3 0 5 1 6 3l5-2-3 5c1 6-3 12-10 12h-6l-4 4v-6c-2-1-3-3-3-5z" class="bird"/>
+        <circle cx="37" cy="27" r="1.6" class="eye"/>
+      </svg>
+      <div>
+        <h1>CanaryShield <span>EDR</span></h1>
+        <p class="subtitle">Detección temprana y contención de ransomware · Canarios + Entropía de Shannon</p>
+      </div>
+    </div>
+
+    <div class="status-block">
+      <div id="statusBadge" class="status-badge status-active">
+        <span class="status-dot"></span>
+        <span id="statusText">PROTECCIÓN ACTIVA</span>
+      </div>
+      <div class="monitored-path">
+        <span class="label">Ruta monitoreada</span>
+        <code id="workspacePath">&lrm;{{ workspace }}&lrm;</code>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <!-- ===================== KPIs ===================== -->
+    <section class="kpi-grid" aria-label="Indicadores clave">
+      <article class="kpi-card" id="kpiCanaries">
+        <div class="kpi-head">
+          <span class="kpi-title">Archivos Canario</span>
+          <span class="kpi-icon">🐤</span>
+        </div>
+        <div class="kpi-value"><span id="kpiCanaryValue">–</span></div>
+        <div class="kpi-foot" id="kpiCanaryFoot">Verificando honeypots…</div>
+      </article>
+
+      <article class="kpi-card" id="kpiEntropy">
+        <div class="kpi-head">
+          <span class="kpi-title">Entropía Promedio</span>
+          <span class="kpi-icon">∑</span>
+        </div>
+        <div class="kpi-value"><span id="kpiEntropyValue">–</span><small> bits/byte</small></div>
+        <div class="kpi-meter"><div id="kpiEntropyMeter" class="kpi-meter-fill"></div></div>
+        <div class="kpi-foot">Umbral crítico: <strong>{{ threshold }}</strong> bits/byte</div>
+      </article>
+
+      <article class="kpi-card" id="kpiFiles">
+        <div class="kpi-head">
+          <span class="kpi-title">Protegidos vs. Comprometidos</span>
+          <span class="kpi-icon">🗂</span>
+        </div>
+        <div class="kpi-value split">
+          <span class="ok" id="kpiProtected">–</span>
+          <span class="sep">/</span>
+          <span class="bad" id="kpiCompromised">–</span>
+        </div>
+        <div class="kpi-foot" id="kpiFilesFoot">Documentos íntegros / archivos dañados</div>
+      </article>
+
+      <article class="kpi-card" id="kpiThreats">
+        <div class="kpi-head">
+          <span class="kpi-title">Amenazas Bloqueadas</span>
+          <span class="kpi-icon">⛨</span>
+        </div>
+        <div class="kpi-value"><span id="kpiThreatsValue">0</span></div>
+        <div class="kpi-foot" id="kpiThreatsFoot">Procesos neutralizados (histórico)</div>
+      </article>
+    </section>
+
+    <!-- ===================== INCIDENTE ===================== -->
+    <section id="incidentBanner" class="incident-banner hidden" role="alert">
+      <div class="incident-icon">⚠</div>
+      <div class="incident-body">
+        <strong id="incidentTitle">Amenaza neutralizada</strong>
+        <span id="incidentDetail"></span>
+      </div>
+      <div class="incident-ms"><span id="incidentMs">–</span><small>ms</small></div>
+    </section>
+
+    <div class="main-grid">
+      <!-- ===================== TABLA ===================== -->
+      <section class="panel table-panel">
+        <div class="panel-head">
+          <h2>Monitoreo en Tiempo Real</h2>
+          <div class="legend">
+            <span><i class="lg lg-low"></i>&lt; 6.5</span>
+            <span><i class="lg lg-mid"></i>6.5 – 7.5</span>
+            <span><i class="lg lg-high"></i>&gt; 7.5</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="file-table">
+            <thead>
+              <tr>
+                <th>Archivo</th>
+                <th>Tipo</th>
+                <th>SHA-256</th>
+                <th class="col-entropy">Entropía de Shannon</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="fileTableBody">
+              <tr><td colspan="5" class="empty">Cargando estado del directorio…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================== LATERAL ===================== -->
+      <aside class="side-column">
+        <section class="panel actions-panel">
+          <div class="panel-head"><h2>Panel de Acciones</h2></div>
+          <button id="btnAttack" class="btn btn-danger" type="button">
+            <span class="btn-icon">☣</span>
+            <span><strong>Lanzar Simulación de Ataque</strong><small>Ejecuta simulator/ransomware_sim.py</small></span>
+          </button>
+          <button id="btnRestore" class="btn btn-success" type="button">
+            <span class="btn-icon">⟲</span>
+            <span><strong>Restaurar desde Shadow Vault</strong><small>Restaura, verifica SHA-256 y regenera canarios</small></span>
+          </button>
+          <button id="btnReset" class="btn btn-neutral" type="button">
+            <span class="btn-icon">⟳</span>
+            <span><strong>Reiniciar Entorno Demo</strong><small>Regenera workspace_demo/ y la bóveda</small></span>
+          </button>
+          <a id="btnExport" class="btn btn-ghost" href="/api/forensics/export">
+            <span class="btn-icon">⇩</span>
+            <span><strong>Exportar Informe Forense</strong><small>Incidentes y eventos en JSON</small></span>
+          </a>
+          <div id="actionFeedback" class="action-feedback" aria-live="polite"></div>
+        </section>
+
+        <section class="panel engine-panel">
+          <div class="panel-head"><h2>Motor de Detección</h2></div>
+          <dl class="engine-list">
+            <div><dt>Watchdog</dt><dd id="engWatchdog">–</dd></div>
+            <div><dt>PID del EDR</dt><dd id="engPid">–</dd></div>
+            <div><dt>Simulador</dt><dd id="engSim">–</dd></div>
+            <div><dt>Bloqueo preventivo</dt><dd id="engLock">–</dd></div>
+            <div><dt>Mejor reacción</dt><dd id="engBest">–</dd></div>
+            <div><dt>Última sincronización</dt><dd id="engSync">–</dd></div>
+          </dl>
+          <p class="formula">H(X) = −Σ<sub>i=0</sub><sup>255</sup> P(x<sub>i</sub>) · log<sub>2</sub> P(x<sub>i</sub>)</p>
+        </section>
+      </aside>
+    </div>
+
+    <!-- ===================== CONSOLA ===================== -->
+    <section class="panel console-panel">
+      <div class="panel-head">
+        <h2>Consola Forense en Vivo</h2>
+        <div class="console-tools">
+          <label class="toggle"><input type="checkbox" id="autoScroll" checked> Auto-scroll</label>
+          <button id="btnClearConsole" class="btn-mini" type="button">Limpiar vista</button>
+        </div>
+      </div>
+      <div id="console" class="console" role="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    CanaryShield EDR v1.0 · Proyecto académico de Seguridad Informática · Ejecución 100&nbsp;% local (offline)
+  </footer>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
